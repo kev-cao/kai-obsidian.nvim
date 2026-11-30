@@ -96,7 +96,7 @@ M.config = {
     },
     completion = { min_chars = 0 },
     checkbox = {
-      order = { " ", "x", "!", ">", "~" },
+      order = { " ", "x", "/", "!", ">", "-" },
     },
   },
   weekly = {
