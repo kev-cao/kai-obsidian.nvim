@@ -16,7 +16,7 @@ local M = {}
 --- @class KaiObsidianWeeklyConfig
 --- @field template string Template name for new weekly notes
 --- @field filename_prefix string Filename prefix for weekly notes (the year/week suffix is appended)
---- @field copyover_sections string[] Heading names whose unchecked tasks carry over to the next week
+--- @field copyover_sections string[] Heading names whose incomplete tasks carry over to the next week
 
 --- @class KaiObsidianKeymapConfig
 --- @field groups table[] Which-key groups for obsidian

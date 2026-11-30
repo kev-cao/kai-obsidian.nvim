@@ -59,10 +59,16 @@ local function copyover_set()
   return set
 end
 
---- Extracts unchecked tasks from copyover sections of a weekly note.
+--- Checkbox markers that count as finished and therefore do not carry over to
+--- the next week: done ("x"/"X"), the vault's cancelled marker ("~"), and the
+--- Obsidian Tasks default cancelled marker ("-"). Every other marker, including
+--- the empty "[ ]" to-do and in-progress "[/]", is treated as incomplete.
+local COMPLETE_MARKERS = { x = true, X = true, ["~"] = true, ["-"] = true }
+
+--- Extracts incomplete tasks from copyover sections of a weekly note.
 --- @param file_path string The path to the weekly note.
---- @return table<string, string[]> A map from heading name to unchecked task lines.
-local function extract_unchecked_tasks(file_path)
+--- @return table<string, string[]> A map from heading name to incomplete task lines.
+local function extract_incomplete_tasks(file_path)
   local sections = copyover_set()
   local result = {}
   for name in pairs(sections) do
@@ -75,11 +81,12 @@ local function extract_unchecked_tasks(file_path)
   local current_section = nil
   local section_level = nil
   local pending_headers = {}
-  local in_unchecked = false
+  local in_incomplete = false
   for _, line in ipairs(lines) do
     local level = heading_level(line)
+    local marker = string.match(line, "^%s*%- %[(.)%]")
     if level then
-      in_unchecked = false
+      in_incomplete = false
       local heading_text = string.match(line, "^#+%s+(.+)$")
       if heading_text and sections[heading_text] then
         current_section = heading_text
@@ -92,28 +99,28 @@ local function extract_unchecked_tasks(file_path)
       elseif current_section then
         table.insert(pending_headers, line)
       end
-    elseif current_section and string.match(line, "^%s*%- %[ %]") then
+    elseif current_section and marker and not COMPLETE_MARKERS[marker] then
       for _, header in ipairs(pending_headers) do
         table.insert(result[current_section], header)
       end
       pending_headers = {}
       table.insert(result[current_section], line)
-      in_unchecked = true
+      in_incomplete = true
     elseif current_section and string.match(line, "^%s*%-") then
-      in_unchecked = false
-    elseif current_section and in_unchecked and line ~= "" then
+      in_incomplete = false
+    elseif current_section and in_incomplete and line ~= "" then
       table.insert(result[current_section], line)
     else
-      in_unchecked = false
+      in_incomplete = false
     end
   end
   return result
 end
 
---- Injects unchecked tasks from last week into the current weekly note.
+--- Injects incomplete tasks from last week into the current weekly note.
 --- @param note_path string The path to the current weekly note.
---- @param tasks table<string, string[]> A map from heading name to unchecked task lines.
-local function inject_unchecked_tasks(note_path, tasks)
+--- @param tasks table<string, string[]> A map from heading name to incomplete task lines.
+local function inject_incomplete_tasks(note_path, tasks)
   local sections = copyover_set()
   local has_any = false
   for _, items in pairs(tasks) do
@@ -168,7 +175,7 @@ local function inject_unchecked_tasks(note_path, tasks)
 end
 
 --- Opens the weekly note for the current week, creating it if it does not
---- exist. If creating a new note, copies unchecked tasks from last week's note.
+--- exist. If creating a new note, copies incomplete tasks from last week's note.
 function M.goto_or_create_weekly()
   local obsidian = require("obsidian")
   local config = cfg()
@@ -180,7 +187,7 @@ function M.goto_or_create_weekly()
     note:open({ sync = true })
   else
     local prev_path = tostring(last_week_path())
-    local unchecked = extract_unchecked_tasks(prev_path)
+    local incomplete = extract_incomplete_tasks(prev_path)
 
     local note = obsidian.Note.create({
       id = filename,
@@ -191,7 +198,7 @@ function M.goto_or_create_weekly()
       template = config.weekly.template,
     })
     note:write()
-    inject_unchecked_tasks(note_path, unchecked)
+    inject_incomplete_tasks(note_path, incomplete)
     note:open({ sync = true })
   end
 end
